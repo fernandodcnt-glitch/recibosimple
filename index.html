@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Generador de Recibos</title>
+<style>
+  :root{
+    --bg:#0f172a; --card:#1e293b; --card2:#334155; --line:#475569;
+    --txt:#e2e8f0; --muted:#94a3b8; --accent:#3b82f6; --accent2:#2563eb;
+    --ok:#22c55e; --field:#0f172a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--txt);line-height:1.5;padding:16px}
+  .wrap{max-width:720px;margin:0 auto}
+  h1{font-size:22px;margin:8px 0 4px;text-align:center}
+  .sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+  .card h2{font-size:15px;margin:0 0 14px;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
+  label{display:block;font-size:12px;color:var(--muted);margin:0 0 4px}
+  input,select,textarea{width:100%;background:var(--field);border:1px solid var(--line);color:var(--txt);
+    border-radius:10px;padding:11px 12px;font-size:16px;margin-bottom:12px;font-family:inherit}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+  textarea{resize:vertical;min-height:60px}
+  .row{display:flex;gap:12px}
+  .row>div{flex:1}
+  .btn{width:100%;border:none;border-radius:12px;padding:15px;font-size:16px;font-weight:600;cursor:pointer;
+    color:#fff;background:var(--accent2);margin-bottom:10px;transition:filter .15s}
+  .btn:hover{filter:brightness(1.1)}
+  .btn.ok{background:var(--ok)}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+  .hint{font-size:12px;color:var(--muted);margin:-6px 0 12px}
+  .saved{font-size:12px;color:var(--ok);text-align:center;height:16px;margin-bottom:6px}
+
+  /* ---- RECIBO (área imprimible) ---- */
+  #recibo{background:#fff;color:#111;border-radius:8px;padding:34px;font-size:14px}
+  #recibo .r-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:14px;margin-bottom:18px}
+  #recibo .r-emisor{font-size:13px;line-height:1.45}
+  #recibo .r-emisor .nom{font-size:17px;font-weight:700}
+  #recibo .r-title{text-align:right}
+  #recibo .r-title .t{font-size:26px;font-weight:800;letter-spacing:.05em}
+  #recibo .r-title .n{font-size:13px;color:#555;margin-top:4px}
+  #recibo .r-meta{display:flex;justify-content:space-between;font-size:13px;color:#333;margin-bottom:18px;flex-wrap:wrap;gap:6px}
+  #recibo .r-body{background:#f6f7f9;border:1px solid #e3e6ea;border-radius:8px;padding:18px;margin-bottom:18px;font-size:15px;line-height:1.7}
+  #recibo .r-body b{font-weight:700}
+  #recibo .r-monto{font-size:30px;font-weight:800;text-align:center;margin:16px 0;letter-spacing:.02em}
+  #recibo .r-detalle{font-size:13px;color:#444;margin-bottom:6px}
+  #recibo .r-foot{display:flex;justify-content:space-between;align-items:flex-end;margin-top:44px;gap:20px}
+  #recibo .r-firma{flex:1;text-align:center;border-top:1px solid #111;padding-top:6px;font-size:12px;color:#555}
+  #recibo .r-legal{font-size:10px;color:#999;text-align:center;margin-top:26px;border-top:1px solid #eee;padding-top:10px}
+  .pill{display:inline-block;background:#111;color:#fff;border-radius:20px;padding:3px 12px;font-size:12px;font-weight:600}
+
+  @media print{
+    body{background:#fff;padding:0}
+    .noprint{display:none !important}
+    #recibo{border-radius:0;padding:20px}
+    .wrap{max-width:100%}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="noprint">
+    <h1>🧾 Generador de Recibos</h1>
+    <div class="sub">Completá los datos, generá el recibo y guardalo en PDF</div>
+
+    <!-- EMISOR -->
+    <div class="card">
+      <h2>Emisor (quien cobra)</h2>
+      <label>Nombre / Razón social</label>
+      <input id="e_nombre" placeholder="Ej: Juan Pérez">
+      <div class="row">
+        <div><label>CUIT / DNI</label><input id="e_id" placeholder="20-12345678-9"></div>
+        <div><label>Teléfono / Email</label><input id="e_contacto" placeholder="opcional"></div>
+      </div>
+      <label>Domicilio</label>
+      <input id="e_dom" placeholder="opcional">
+      <div class="saved" id="savedEmisor"></div>
+      <button class="btn ok" onclick="guardarEmisor()">💾 Guardar mis datos de emisor</button>
+      <div class="hint">Se guardan en este dispositivo. La próxima vez se cargan solos.</div>
+    </div>
+
+    <!-- RECEPTOR -->
+    <div class="card">
+      <h2>Receptor (quien paga)</h2>
+      <label>Nombre / Razón social</label>
+      <input id="r_nombre" placeholder="Ej: Empresa S.A.">
+      <div class="row">
+        <div><label>CUIT / DNI</label><input id="r_id" placeholder="opcional"></div>
+        <div><label>Teléfono / Email</label><input id="r_contacto" placeholder="opcional"></div>
+      </div>
+      <label>Domicilio</label>
+      <input id="r_dom" placeholder="opcional">
+      <div class="saved" id="savedReceptor"></div>
+      <button class="btn ghost" onclick="guardarReceptor()">💾 Guardar este receptor</button>
+      <div class="hint">Útil si le hacés recibos seguido al mismo cliente.</div>
+    </div>
+
+    <!-- DATOS DEL RECIBO -->
+    <div class="card">
+      <h2>Datos del recibo</h2>
+      <div class="row">
+        <div><label>N° de recibo</label><input id="d_numero" placeholder="0001"></div>
+        <div><label>Fecha</label><input id="d_fecha" type="date"></div>
+      </div>
+      <label>Factura relacionada N°</label>
+      <input id="d_factura" placeholder="Ej: A-0001-00001234">
+      <div class="row">
+        <div><label>Monto</label><input id="d_monto" type="number" inputmode="decimal" step="0.01" placeholder="0.00" oninput="previa()"></div>
+        <div><label>Moneda</label>
+          <select id="d_moneda" onchange="previa()">
+            <option value="pesos">Pesos ($)</option>
+            <option value="dólares">Dólares (USD)</option>
+            <option value="euros">Euros (€)</option>
+          </select>
+        </div>
+      </div>
+      <label>Medio de pago</label>
+      <select id="d_medio" onchange="previa()">
+        <option>efectivo</option>
+        <option>transferencia bancaria</option>
+        <option>cheque</option>
+        <option>tarjeta de débito</option>
+        <option>tarjeta de crédito</option>
+        <option>Mercado Pago</option>
+        <option>otro</option>
+      </select>
+      <label>Concepto / detalle (opcional)</label>
+      <textarea id="d_concepto" placeholder="Ej: Pago total de la factura A-0001-00001234"></textarea>
+      <div class="hint">El texto del recibo se arma solo: «Recibí conforme la suma de … en …».</div>
+    </div>
+
+    <button class="btn" onclick="generar()">👁️ Generar / actualizar recibo</button>
+    <button class="btn ok" onclick="window.print()">📄 Guardar como PDF / Imprimir</button>
+    <div class="hint" style="text-align:center">En el diálogo de impresión elegí «Guardar como PDF» como destino.</div>
+    <div style="height:10px"></div>
+  </div>
+
+  <!-- ======= RECIBO IMPRIMIBLE ======= -->
+  <div id="recibo">
+    <div class="r-head">
+      <div class="r-emisor">
+        <div class="nom" id="o_e_nom">—</div>
+        <div id="o_e_id"></div>
+        <div id="o_e_dom"></div>
+        <div id="o_e_con"></div>
+      </div>
+      <div class="r-title">
+        <div class="t">RECIBO</div>
+        <div class="n" id="o_num">N° —</div>
+      </div>
+    </div>
+
+    <div class="r-meta">
+      <div><b>Fecha:</b> <span id="o_fecha">—</span></div>
+      <div><b>Factura relacionada:</b> <span id="o_fact">—</span></div>
+    </div>
+
+    <div class="r-detalle"><b>Recibí de:</b> <span id="o_r_nom">—</span> <span id="o_r_id"></span></div>
+
+    <div class="r-body">
+      Recibí conforme la suma de <b id="o_letras">—</b>
+      (<b id="o_monto_num">—</b>),
+      en concepto de <b id="o_concepto">pago</b>,
+      abonado mediante <span class="pill" id="o_medio">efectivo</span>.
+    </div>
+
+    <div class="r-monto" id="o_grande">—</div>
+
+    <div class="r-foot">
+      <div class="r-firma">Aclaración</div>
+      <div class="r-firma">Firma</div>
+    </div>
+
+    <div class="r-legal">Documento no válido como factura. Comprobante de pago emitido a los fines indicados.</div>
+  </div>
+
+</div>
+
+<script>
+// ---------- persistencia ----------
+function get(id){return document.getElementById(id)}
+function guardarEmisor(){
+  const e={n:get('e_nombre').value,i:get('e_id').value,c:get('e_contacto').value,d:get('e_dom').value};
+  localStorage.setItem('recibo_emisor',JSON.stringify(e));
+  flash('savedEmisor','✓ Datos de emisor guardados');
+}
+function guardarReceptor(){
+  const r={n:get('r_nombre').value,i:get('r_id').value,c:get('r_contacto').value,d:get('r_dom').value};
+  localStorage.setItem('recibo_receptor',JSON.stringify(r));
+  flash('savedReceptor','✓ Receptor guardado');
+}
+function flash(id,txt){const el=get(id);el.textContent=txt;setTimeout(()=>el.textContent='',2500)}
+function cargar(){
+  const e=JSON.parse(localStorage.getItem('recibo_emisor')||'null');
+  if(e){get('e_nombre').value=e.n||'';get('e_id').value=e.i||'';get('e_contacto').value=e.c||'';get('e_dom').value=e.d||''}
+  const r=JSON.parse(localStorage.getItem('recibo_receptor')||'null');
+  if(r){get('r_nombre').value=r.n||'';get('r_id').value=r.i||'';get('r_contacto').value=r.c||'';get('r_dom').value=r.d||''}
+  get('d_fecha').value=new Date().toISOString().slice(0,10);
+  const ult=localStorage.getItem('recibo_ultimo_num');
+  if(ult){get('d_numero').value=String(Number(ult)+1).padStart(4,'0')}
+}
+
+// ---------- número a letras (es) ----------
+function numeroALetras(num){
+  num=Math.floor(Math.abs(num));
+  if(num===0)return'cero';
+  const uni=['','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve','veinte'];
+  const dec=['','','veinti','treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa'];
+  const cen=['','ciento','doscientos','trescientos','cuatrocientos','quinientos','seiscientos','setecientos','ochocientos','novecientos'];
+  function seccion(n){
+    let t='';
+    if(n===100)return'cien';
+    const c=Math.floor(n/100), d=Math.floor((n%100)/10), u=n%10, dd=n%100;
+    if(c)t+=cen[c]+' ';
+    if(dd<=20)t+=uni[dd];
+    else if(dd<30)t+='veinti'+uni[u];
+    else{t+=dec[d];if(u)t+=' y '+uni[u]}
+    return t.trim();
+  }
+  let res='';
+  const millones=Math.floor(num/1000000);
+  const miles=Math.floor((num%1000000)/1000);
+  const resto=num%1000;
+  if(millones){res+=(millones===1?'un millón':seccion(millones)+' millones')+' '}
+  if(miles){res+=(miles===1?'mil':seccion(miles)+' mil')+' '}
+  if(resto){res+=seccion(resto)}
+  return res.trim().replace(/\s+/g,' ');
+}
+
+function fmtMoneda(n,moneda){
+  const s=Number(n||0).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const simb={pesos:'$',dólares:'USD ',euros:'€'}[moneda]||'$';
+  return simb+s;
+}
+function fechaLarga(iso){
+  if(!iso)return'—';
+  const [y,m,d]=iso.split('-');
+  const meses=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  return d+' de '+meses[Number(m)-1]+' de '+y;
+}
+
+// ---------- render ----------
+function generar(){
+  const monto=Number(get('d_monto').value||0);
+  const moneda=get('d_moneda').value;
+  const medio=get('d_medio').value;
+  const centavos=Math.round((monto-Math.floor(monto))*100);
+  let letras=numeroALetras(monto)+' '+moneda;
+  if(centavos>0)letras+=' con '+String(centavos).padStart(2,'0')+'/100';
+  letras=letras.charAt(0).toUpperCase()+letras.slice(1);
+
+  get('o_e_nom').textContent=get('e_nombre').value||'—';
+  get('o_e_id').textContent=get('e_id').value?('CUIT/DNI: '+get('e_id').value):'';
+  get('o_e_dom').textContent=get('e_dom').value||'';
+  get('o_e_con').textContent=get('e_contacto').value||'';
+
+  const num=get('d_numero').value||'—';
+  get('o_num').textContent='N° '+num;
+  get('o_fecha').textContent=fechaLarga(get('d_fecha').value);
+  get('o_fact').textContent=get('d_factura').value||'—';
+
+  get('o_r_nom').textContent=get('r_nombre').value||'—';
+  get('o_r_id').textContent=get('r_id').value?('('+get('r_id').value+')'):'';
+
+  get('o_letras').textContent=letras;
+  get('o_monto_num').textContent=fmtMoneda(monto,moneda);
+  get('o_concepto').textContent=get('d_concepto').value||('pago de la factura '+(get('d_factura').value||'indicada'));
+  get('o_medio').textContent=medio;
+  get('o_grande').textContent=fmtMoneda(monto,moneda);
+
+  if(num!=='—')localStorage.setItem('recibo_ultimo_num',num);
+  window.scrollTo({top:document.getElementById('recibo').offsetTop-10,behavior:'smooth'});
+}
+function previa(){/* placeholder para futuros cálculos en vivo */}
+
+cargar();
+generar();
+</script>
+</body>
+</html>
